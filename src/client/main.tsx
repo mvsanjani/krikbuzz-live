@@ -14,3 +14,11 @@ createRoot(rootElement).render(
     <App />
   </StrictMode>
 );
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker.register("/sw.js").catch(() => {
+      // The app remains usable without a service worker.
+    });
+  });
+}
