@@ -8,6 +8,8 @@ import {
 } from "./rules.js";
 import { generateDelivery } from "./seededRandom.js";
 import { scoreDeliveries } from "./score.js";
+import type { RealtimeHub } from "../realtime/hub.js";
+import { generateCommentary } from "../ai/commentary.js";
 
 export interface DeliveryRow extends ReplayDelivery {
   match_id: string;
@@ -45,7 +47,8 @@ export class DemoSimulator {
 
   constructor(
     private readonly pool: Pool,
-    private readonly matchId = "demo"
+    private readonly matchId = "demo",
+    private readonly hub?: RealtimeHub
   ) {}
 
   async start(): Promise<boolean> {
@@ -357,6 +360,44 @@ export class DemoSimulator {
       const ball = inserted.rows[0] as DeliveryRow;
       await this.updateProgressAfterDelivery(client, cycle);
       await client.query("COMMIT");
+      if (this.hub) {
+        const seq = BigInt(ball.seq);
+        if (seq > BigInt(Number.MAX_SAFE_INTEGER)) {
+          throw new Error("Sequence exceeds JavaScript safe integer range");
+        }
+        this.hub.broadcast({
+          type: "ball",
+          matchId: ball.match_id,
+          seq: Number(seq),
+          cycle: ball.cycle,
+          innings: ball.innings,
+          over: ball.over,
+          ballInOver: ball.ball_in_over,
+          striker: ball.striker,
+          nonStriker: ball.non_striker,
+          bowler: ball.bowler,
+          runsBat: ball.runs_bat,
+          extras: ball.extras,
+          extraType: ball.extra_type,
+          wicket: ball.wicket,
+          commentary: null,
+          commentarySource: null,
+          createdAt: ball.created_at.toISOString()
+        });
+        void generateCommentary(this.pool, this.hub, {
+          match_id: ball.match_id,
+          seq: ball.seq,
+          striker: ball.striker,
+          non_striker: ball.non_striker,
+          bowler: ball.bowler,
+          runs_bat: ball.runs_bat,
+          extras: ball.extras,
+          extra_type: ball.extra_type,
+          wicket: ball.wicket
+        }).catch(() => {
+          // Commentary failure never delays or replaces the persisted ball.
+        });
+      }
       return ball;
     } catch (error) {
       await client.query("ROLLBACK");
@@ -423,6 +464,103 @@ export class DemoSimulator {
           [target, this.matchId]
         );
       }
+    }
+
+    await this.scorePredictions(client, cycle);
+  }
+
+  private async scorePredictions(
+    client: PoolClient,
+    cycle: number
+  ): Promise<void> {
+    const pending = await client.query(
+      `SELECT id, innings, over, bucket
+       FROM predictions
+       WHERE match_id = $1
+         AND cycle = $2
+         AND scored_at IS NULL
+       ORDER BY innings, over`,
+      [this.matchId, cycle]
+    );
+
+    for (const prediction of pending.rows) {
+      const deliveries = await client.query(
+        `SELECT runs_bat, extras
+         FROM deliveries
+         WHERE match_id = $1
+           AND cycle = $2
+           AND innings = $3
+           AND over = $4`,
+        [this.matchId, cycle, prediction.innings, prediction.over]
+      );
+
+      if (deliveries.rowCount === 0) continue;
+
+      const overRuns = deliveries.rows.reduce(
+        (sum: number, row) =>
+          sum + (row.runs_bat as number) + (row.extras as number),
+        0
+      );
+      const buckets = ["0-5", "6-10", "11+"] as const;
+      const actualBucket =
+        overRuns <= 5 ? "0-5" : overRuns <= 10 ? "6-10" : "11+";
+      const predicted = prediction.bucket as (typeof buckets)[number];
+      const predictedIndex = buckets.indexOf(predicted);
+      const actualIndex = buckets.indexOf(actualBucket);
+      const points =
+        predictedIndex === actualIndex
+          ? 10
+          : Math.abs(predictedIndex - actualIndex) === 1
+            ? 3
+            : 0;
+
+      const legalBalls = await client.query(
+        `SELECT COUNT(*)::int AS count
+         FROM deliveries
+         WHERE match_id = $1
+           AND cycle = $2
+           AND innings = $3
+           AND over = $4
+           AND (
+             extra_type IS NULL
+             OR extra_type IN ('bye', 'leg_bye')
+           )`,
+        [this.matchId, cycle, prediction.innings, prediction.over]
+      );
+
+      const inningsResult = await client.query(
+        `SELECT *
+         FROM deliveries
+         WHERE match_id = $1
+           AND cycle = $2
+           AND innings = $3`,
+        [this.matchId, cycle, prediction.innings]
+      );
+      const inningsDeliveries = inningsResult.rows as Array<{
+        runs_bat: number;
+        extras: number;
+        extra_type: "wide" | "no_ball" | "bye" | "leg_bye" | null;
+        wicket: boolean;
+      }>;
+      const overCount = legalBalls.rows[0].count as number;
+      const inningsEnded =
+        inningsCompleted(inningsDeliveries,
+          prediction.innings === 2
+            ? ((await client.query(
+                "SELECT target FROM matches WHERE id = $1",
+                [this.matchId]
+              )).rows[0]?.target as number | null)
+            : null);
+
+      if (overCount < 6 && !inningsEnded) continue;
+
+      await client.query(
+        `UPDATE predictions
+         SET points = $1, scored_at = now()
+         WHERE id = $2
+           AND scored_at IS NULL`,
+        [points, prediction.id]
+      );
     }
   }
 }

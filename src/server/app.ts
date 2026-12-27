@@ -5,6 +5,12 @@ import { createAuthRouter } from "./routes/auth.js";
 import { createSimulateRouter } from "./routes/simulate.js";
 import { createMatchesRouter } from "./routes/matches.js";
 import type { DemoSimulator } from "./cricket/simulator.js";
+import type { RealtimeHub } from "./realtime/hub.js";
+import { authenticate } from "./middleware/auth.js";
+import { createPredictionsRouter } from "./routes/predictions.js";
+import { createLeaderboardRouter } from "./routes/leaderboard.js";
+import { createChatRouter } from "./routes/chat.js";
+import { createAskRouter } from "./routes/ask.js";
 
 export interface AppOptions {
   pool?: Pool;
@@ -13,6 +19,7 @@ export interface AppOptions {
   adminEmail?: string;
   adminPassword?: string;
   simulator?: DemoSimulator;
+  hub?: RealtimeHub;
 }
 
 export function createApp(options: AppOptions = {}) {
@@ -42,6 +49,22 @@ export function createApp(options: AppOptions = {}) {
       createSimulateRouter(options.pool, options.jwtSecret, options.simulator)
     );
     app.use("/api/matches", createMatchesRouter(options.pool));
+    app.use(
+      "/api/matches",
+      authenticate(options.pool, options.jwtSecret),
+      createPredictionsRouter(options.pool)
+    );
+    app.use("/api/matches", createLeaderboardRouter(options.pool));
+    app.use(
+      "/api/matches",
+      authenticate(options.pool, options.jwtSecret),
+      createChatRouter(options.pool, options.hub)
+    );
+    app.use(
+      "/api/matches",
+      authenticate(options.pool, options.jwtSecret),
+      createAskRouter(options.pool)
+    );
   }
 
   app.use("/api", (_request, response) => {
