@@ -70,6 +70,29 @@ describe("signup form validation", () => {
     expect((password as HTMLInputElement).value).toBe("Password123");
     expect((name as HTMLInputElement).value).toBe("Fan One");
   });
+
+  it("uses visible dark-theme classes for signup, chat and prediction controls", () => {
+    render(<App />);
+
+    const email = screen.getByLabelText("Email") as HTMLInputElement;
+    const password = screen.getByLabelText("Password") as HTMLInputElement;
+    const name = screen.getByLabelText("Name") as HTMLInputElement;
+    const prediction = screen.getByLabelText("Runs bucket") as HTMLSelectElement;
+    const chat = screen.getByLabelText("Message") as HTMLInputElement;
+    const question = screen.getByLabelText("Question") as HTMLInputElement;
+
+    for (const control of [email, password, name, prediction, chat, question]) {
+      expect(control.className).toContain("bg-slate-800");
+      expect(control.className).toContain("text-slate-50");
+      expect(control.className).toContain("border-slate-500");
+      expect(control.className).toContain("focus:border-blue-400");
+      expect(control.className).toContain("focus:ring-2");
+    }
+
+    expect(email.placeholder).toBe("you@example.com");
+    expect(password.placeholder).toBe("At least 8 characters");
+    expect(name.placeholder).toBe("Your name");
+  });
   it("accepts valid signup fields", () => {
     expect(validateSignupInput({
       email: " fan@example.com ",

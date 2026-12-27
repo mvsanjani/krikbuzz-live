@@ -87,6 +87,11 @@ async function api<T>(path: string, options?: RequestInit): Promise<T> {
   return body as T;
 }
 
+const formControlClassName =
+  "block w-full rounded-md border border-slate-500 bg-slate-800 px-3 py-2 text-slate-50 placeholder:text-slate-400 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/50";
+
+const labelClassName = "block text-slate-200";
+
 export function App() {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
@@ -344,19 +349,20 @@ export function App() {
           <h2 id="auth-heading" className="font-semibold">Account</h2>
           {user ? <p>Signed in as {user.name}</p> : (
             <div className="grid gap-2">
-              <label htmlFor="auth-email">Email
+              <label htmlFor="auth-email" className={labelClassName}>Email
                 <input
                   id="auth-email"
                   type="email"
                   autoComplete="email"
                   required
                   maxLength={320}
-                  className="block w-full text-slate-950"
+                  placeholder="you@example.com"
+                  className={formControlClassName}
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                 />
               </label>
-              <label htmlFor="auth-password">Password
+              <label htmlFor="auth-password" className={labelClassName}>Password
                 <input
                   id="auth-password"
                   type="password"
@@ -364,19 +370,21 @@ export function App() {
                   required
                   minLength={8}
                   maxLength={128}
-                  className="block w-full text-slate-950"
+                  placeholder="At least 8 characters"
+                  className={formControlClassName}
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                 />
               </label>
-              <label htmlFor="auth-name">Name
+              <label htmlFor="auth-name" className={labelClassName}>Name
                 <input
                   id="auth-name"
                   type="text"
                   autoComplete="name"
                   required
                   maxLength={100}
-                  className="block w-full text-slate-950"
+                  placeholder="Your name"
+                  className={formControlClassName}
                   value={name}
                   onChange={(event) => setName(event.target.value)}
                 />
@@ -404,8 +412,8 @@ export function App() {
 
         <section className="rounded border border-slate-800 p-4" aria-labelledby="predict-heading">
           <h2 id="predict-heading" className="font-semibold">Prediction</h2>
-          <label className="block">Runs bucket
-            <select className="ml-2 text-slate-950" value={predictionBucket} onChange={(event) => setPredictionBucket(event.target.value)}>
+          <label className={labelClassName}>Runs bucket
+            <select className={`${formControlClassName} mt-2`} value={predictionBucket} onChange={(event) => setPredictionBucket(event.target.value)}>
               <option>0-5</option><option>6-10</option><option>11+</option>
             </select>
           </label>
@@ -428,16 +436,26 @@ export function App() {
               <p key={message.id}><strong>{message.user.name}:</strong> {message.text}</p>
             ))}
           </div>
-          <label className="mt-2 block">Message
-            <input className="block w-full text-slate-950" value={chatText} onChange={(event) => setChatText(event.target.value)} />
+          <label className={`${labelClassName} mt-2`}>Message
+            <input
+              placeholder="Write a message"
+              className={formControlClassName}
+              value={chatText}
+              onChange={(event) => setChatText(event.target.value)}
+            />
           </label>
           <button className="mt-2 rounded bg-cyan-700 p-2" disabled={!token} onClick={() => void sendChat()}>Send</button>
         </section>
 
         <section className="rounded border border-slate-800 p-4 md:col-span-2" aria-labelledby="ask-heading">
           <h2 id="ask-heading" className="font-semibold">Ask the match</h2>
-          <label className="block">Question
-            <input className="block w-full text-slate-950" value={question} onChange={(event) => setQuestion(event.target.value)} />
+          <label className={labelClassName}>Question
+            <input
+              placeholder="Ask about the score or a player"
+              className={formControlClassName}
+              value={question}
+              onChange={(event) => setQuestion(event.target.value)}
+            />
           </label>
           <button className="mt-2 rounded bg-amber-700 p-2" disabled={!token} onClick={() => void askQuestion()}>Ask</button>
           <button className="mt-2 ml-2 rounded border border-slate-600 p-2" type="button" onClick={startVoiceInput}>Voice input</button>

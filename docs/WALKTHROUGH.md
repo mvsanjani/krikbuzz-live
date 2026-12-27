@@ -585,9 +585,22 @@ Mounts the React application into the `#root` element.
 
 Provides the minimum React screen required to verify setup.
 
+It uses one shared dark-theme control style for email, password, text, chat,
+ask and prediction controls. Labels retain readable light text and inputs use
+slate backgrounds, light entered text, muted placeholder text, visible borders
+and a blue focus ring. Buttons keep their existing behavior and colors.
+
+The UI test renders the account section and verifies that all three signup
+inputs are present and editable.
+
 ### `src/client/index.css`
 
 Imports Tailwind CSS.
+
+It also provides base control styling for every `input`, `textarea` and
+`select`, including placeholder text and focus-ring contrast. This stylesheet
+rule is a consistent fallback for controls that do not explicitly use the
+shared React utility classes.
 
 ## Test files
 

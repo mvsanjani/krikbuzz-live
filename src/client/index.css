@@ -1,1 +1,37 @@
 @import "tailwindcss";
+
+@layer base {
+  input,
+  textarea,
+  select {
+    background-color: #1e293b;
+    color: #f8fafc;
+    border: 1px solid #64748b;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: #94a3b8;
+  }
+
+  input:focus,
+  textarea:focus,
+  select:focus {
+    border-color: #60a5fa;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 3px rgb(59 130 246 / 0.35);
+  }
+
+  input:disabled,
+  textarea:disabled,
+  select:disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+  }
+
+  select option {
+    background-color: #1e293b;
+    color: #f8fafc;
+  }
+}
