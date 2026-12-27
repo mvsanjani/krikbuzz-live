@@ -1,0 +1,48 @@
+{
+  "name": "krikbuzz-live",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "dev:server": "tsx watch src/server/index.ts",
+    "build": "npm run typecheck && vite build && npm run build:server",
+    "build:server": "tsc -p tsconfig.server.json && node scripts/copy-migrations.mjs",
+    "start": "node dist/server/index.js",
+    "db:migrate": "tsx src/server/db/migrate-cli.ts",
+    "db:seed": "tsx src/server/db/seed-cli.ts",
+    "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.client.json --noEmit",
+    "test": "node scripts/run-tests.mjs",
+    "test:watch": "node scripts/run-tests.mjs --watch"
+  },
+  "dependencies": {
+    "bcrypt": "6.0.0",
+    "express": "5.3.0",
+    "jsonwebtoken": "9.0.3",
+    "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@types/bcrypt": "6.0.0",
+    "@types/express": "5.0.6",
+    "@types/jsonwebtoken": "9.0.10",
+    "@types/node": "24.10.1",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.3",
+    "@types/supertest": "7.2.1",
+    "@vitejs/plugin-react": "6.4.0",
+    "supertest": "7.3.2",
+    "tailwindcss": "4.3.5",
+    "tsx": "4.23.16",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}
