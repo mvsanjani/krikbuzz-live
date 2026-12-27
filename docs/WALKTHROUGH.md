@@ -1,5 +1,197 @@
 # Krikbuzz Live Phase 1 Walkthrough
 
+## Phase 2 additions
+
+Phase 2 adds the demo T20 match, stored deliveries, one pure score calculation,
+the delivery simulator and admin start/stop/step controls.
+
+It does not add WebSockets, predictions, chat, AI, leaderboards or frontend
+match panels. Those features remain for later phases.
+
+### Cricket files
+
+- `src/server/db/migrations/002_phase2_cricket.sql` creates the `matches` and
+  `deliveries` tables, validates cricket delivery combinations and seeds the
+  demo match.
+- `src/server/cricket/score.ts` contains the pure scoreboard function. It derives
+  runs, wickets, legal-ball count, O.B overs and run rate only from deliveries.
+- `src/server/cricket/rules.ts` contains team rosters and cricket state helpers.
+  It handles odd-run strike changes, wickets, replacement batters and end-of-over
+  rotation. Wides and no-balls do not count as legal deliveries.
+- `src/server/cricket/seededRandom.ts` generates the deterministic replay pattern
+  from a fixed seed, match ID and delivery index. Every replay cycle resets the
+  delivery index and therefore reproduces the same pattern.
+- `src/server/cricket/simulator.ts` inserts deliveries into PostgreSQL, advances
+  innings and cycles, resumes from stored deliveries and protects one active
+  writer with a dedicated session advisory lock.
+- `src/server/routes/matches.ts` serves the public match list, match scorecard and
+  complete ascending ball history.
+- `src/server/routes/simulate.ts` now implements the approved
+  `start`, `stop` and `step` actions for authenticated administrators. It does
+  not implement later WebSocket or prediction behavior.
+
+### Cricket database behavior
+
+The delivery table is the source of truth. `seq` is never reset and is allocated
+transactionally after reading the greatest existing sequence in the match
+transaction. Sequence allocation and delivery insertion use the match transaction
+lock. The simulator also holds a separate dedicated PostgreSQL session advisory
+lock for its writer lifetime.
+
+The match and innings state in `matches` is recovered transactionally from
+stored deliveries. When innings one finishes, the target is `inningsOneRuns + 1`.
+When innings two finishes, the match increments cycle, resets innings state and
+preserves the global sequence.
+
+### Overs and strike
+
+Only regular deliveries, byes and leg-byes count as legal deliveries.
+Wides and no-balls add an automatic one-run penalty but do not count as legal.
+
+Odd completed runs rotate strike. A completed over also swaps the striker and
+non-striker after six legal deliveries.
+
+Overs are formatted as `O.B`:
+
+- `O` is the number of completed six-ball groups.
+- `B` is the remaining legal balls.
+
+Run rate is `runs * 6 / legalBalls`, or `0` when there are no legal balls.
+
+### Ball-by-ball rules
+
+A regular delivery stores `runs_bat`, no extras and `extra_type = NULL`.
+It is a legal delivery unless its extra type is `wide` or `no_ball`.
+
+A wide stores `extras = 1 + additionalRuns`, `runs_bat = 0`, and
+`extra_type = "wide"`. A no-ball stores `extras = 1 + additionalExtraRuns`,
+stores runs directly off the bat in `runs_bat`, and uses
+`extra_type = "no_ball"`. Neither can have `wicket = true`.
+
+A bye or leg-bye stores `runs_bat = 0`, `extras` as the completed extra runs,
+and `extra_type = "bye"` or `"leg_bye"`. Both are legal deliveries.
+
+Completed runs for strike purposes are separate from the automatic penalty:
+
+```text
+regular:  runs_bat
+wide:     extras - 1
+no-ball:  runs_bat + extras - 1
+bye:      extras
+leg-bye: extras
+```
+
+Odd completed runs immediately change the striker and non-striker.
+After six legal deliveries, the striker and non-striker also change.
+Wides and no-balls do not count toward the six.
+
+### Wickets and replacements
+
+The striker is the dismissed batter. The next unused batter in batting order
+replaces the striker or, after an odd-run swap, becomes the non-striker.
+Wickets on wides and no-balls are rejected by both delivery generation and the
+database CHECK constraints.
+
+An innings ends at ten wickets, 120 legal deliveries (`20.0` overs), or a
+target reached by the chasing team.
+
+### Deterministic replay and sequence numbers
+
+Delivery output is derived with SHA-256 from the fixed demo seed, match ID,
+and delivery index. A replay cycle begins at delivery index zero, so the stored
+cycle number identifies history while replay outcomes remain identical.
+
+The next sequence is the largest stored sequence for the match plus one.
+It is allocated under the match transaction advisory lock together with the
+delivery insert. The primary key `(match_id, seq)` also prevents duplicates.
+
+A server restart reconstructs the cycle, innings and delivery state from
+PostgreSQL. The global sequence is read from delivery history and is not reset.
+
+### Simulator controls
+
+The server creates a simulator and starts it automatically.
+
+One delivery is attempted every two seconds. A dedicated PostgreSQL connection
+holds `pg_try_advisory_lock(hashtext('simulator:demo'))` for the writer lifetime.
+The lock is released on stop or server shutdown.
+
+The admin-only route is:
+
+```text
+POST /api/matches/demo/simulate
+Authorization: Bearer <admin-token>
+```
+
+Actions:
+
+```json
+{"action":"start"}
+{"action":"stop"}
+{"action":"step"}
+```
+
+Example success responses:
+
+```json
+{"status":"started"}
+{"status":"stopped"}
+{"status":"stepped","seq":42}
+```
+
+### Phase 2 API examples
+
+List matches:
+
+```text
+GET /api/matches
+```
+
+Get the demo scorecard:
+
+```text
+GET /api/matches/demo
+```
+
+The scorecard contains:
+
+```json
+{
+  "match": {
+    "id": "demo",
+    "name": "Krikbuzz Live Demo",
+    "teamA": "Northern Falcons",
+    "teamB": "Southern Tigers",
+    "format": "T20",
+    "status": "live",
+    "cycle": 1,
+    "currentInnings": 1,
+    "target": null
+  },
+  "score": {
+    "runs": 0,
+    "wickets": 0,
+    "overs": "0.0",
+    "runRate": 0
+  }
+}
+```
+
+Get all deliveries after a sequence:
+
+```text
+GET /api/matches/demo/balls?since=0
+```
+
+The response is:
+
+```json
+{"balls":[]}
+```
+
+When balls exist, `balls` contains the public delivery object in ascending
+sequence order and without a page limit.
+
 ## Purpose
 
 Phase 1 provides the deployable TypeScript application skeleton and M1 authentication foundation:

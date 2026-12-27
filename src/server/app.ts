@@ -3,6 +3,8 @@ import path from "node:path";
 import type { Pool } from "pg";
 import { createAuthRouter } from "./routes/auth.js";
 import { createSimulateRouter } from "./routes/simulate.js";
+import { createMatchesRouter } from "./routes/matches.js";
+import type { DemoSimulator } from "./cricket/simulator.js";
 
 export interface AppOptions {
   pool?: Pool;
@@ -10,6 +12,7 @@ export interface AppOptions {
   jwtSecret?: string;
   adminEmail?: string;
   adminPassword?: string;
+  simulator?: DemoSimulator;
 }
 
 export function createApp(options: AppOptions = {}) {
@@ -34,7 +37,11 @@ export function createApp(options: AppOptions = {}) {
 
   if (options.pool && options.jwtSecret) {
     app.use("/api/auth", createAuthRouter(options.pool, options.jwtSecret));
-    app.use("/api/matches", createSimulateRouter(options.pool, options.jwtSecret));
+    app.use(
+      "/api/matches",
+      createSimulateRouter(options.pool, options.jwtSecret, options.simulator)
+    );
+    app.use("/api/matches", createMatchesRouter(options.pool));
   }
 
   app.use("/api", (_request, response) => {

@@ -4,6 +4,7 @@ import { loadConfig } from "./config.js";
 import { createPool } from "./db/pool.js";
 import { runMigrations } from "./db/migrate.js";
 import { seedAdmin } from "./db/seed.js";
+import { DemoSimulator } from "./cricket/simulator.js";
 
 async function start() {
   const config = loadConfig();
@@ -18,9 +19,13 @@ async function start() {
     throw error;
   }
 
+  const simulator = new DemoSimulator(pool, "demo");
+  await simulator.start();
+
   const app = createApp({
     pool,
     jwtSecret: config.jwtSecret,
+    simulator,
     clientDirectory: path.resolve(process.cwd(), "dist/client")
   });
 
@@ -30,6 +35,7 @@ async function start() {
 
   const shutdown = async () => {
     server.close(async () => {
+      await simulator.stop();
       await pool.end();
       process.exit(0);
     });

@@ -11,8 +11,8 @@ export async function runMigrations(pool: Pool): Promise<number[]> {
   `);
 
   const candidates = [
-    path.resolve(process.cwd(), "dist/server/db/migrations"),
-    path.resolve(process.cwd(), "src/server/db/migrations")
+    path.resolve(process.cwd(), "src/server/db/migrations"),
+    path.resolve(process.cwd(), "dist/server/db/migrations")
   ];
   let migrationDirectory: string | undefined;
   for (const candidate of candidates) {
