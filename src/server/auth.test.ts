@@ -121,6 +121,40 @@ describe("signup", () => {
     });
     expect(response.status).toBe(400);
   });
+
+  it("rejects signup with missing fields", async () => {
+    const response = await request(app).post("/api/auth/signup").send({});
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe("Invalid signup input");
+    expect(response.body.fields).toHaveProperty("email");
+    expect(response.body.fields).toHaveProperty("password");
+    expect(response.body.fields).toHaveProperty("name");
+  });
+
+  it("returns an email-specific signup validation error", async () => {
+    const response = await request(app).post("/api/auth/signup").send({
+      email: "not-an-email",
+      password: "ValidPassword123",
+      name: "Valid Name"
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.fields.email).toBe("Enter a valid email address");
+  });
+
+  it("returns a password-specific signup validation error", async () => {
+    const response = await request(app).post("/api/auth/signup").send({
+      email: "valid@example.com",
+      password: "short",
+      name: "Valid Name"
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.fields.password).toBe(
+      "Password must be between 8 and 128 characters"
+    );
+  });
 });
 
 describe("login", () => {

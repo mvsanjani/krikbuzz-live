@@ -34,6 +34,39 @@ interface User {
   role: "fan" | "admin";
 }
 
+export function validateSignupInput(input: {
+  email: string;
+  password: string;
+  name: string;
+}): Record<string, string> {
+  const fields: Record<string, string> = {};
+  const email = input.email.trim();
+  const name = input.name.trim();
+
+  if (!email) {
+    fields.email = "Email is required";
+  } else if (
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+    email.length > 320
+  ) {
+    fields.email = "Enter a valid email address";
+  }
+
+  if (!input.password) {
+    fields.password = "Password is required";
+  } else if (input.password.length < 8 || input.password.length > 128) {
+    fields.password = "Password must be between 8 and 128 characters";
+  }
+
+  if (!name) {
+    fields.name = "Name is required";
+  } else if (name.length > 100) {
+    fields.name = "Name must be 100 characters or fewer";
+  }
+
+  return fields;
+}
+
 async function api<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(path, {
     ...options,
@@ -44,6 +77,11 @@ async function api<T>(path: string, options?: RequestInit): Promise<T> {
   });
   const body = await response.json();
   if (!response.ok) {
+    const fields = body.fields as Record<string, string> | undefined;
+    if (fields) {
+      const firstFieldMessage = Object.values(fields)[0];
+      if (firstFieldMessage) throw new Error(firstFieldMessage);
+    }
     throw new Error(body.error ?? "Request failed");
   }
   return body as T;
@@ -168,6 +206,14 @@ export function App() {
   }, []);
 
   async function authenticate(endpoint: "signup" | "login") {
+    if (endpoint === "signup") {
+      const fields = validateSignupInput({ email, password, name });
+      const firstMessage = Object.values(fields)[0];
+      if (firstMessage) {
+        setError(firstMessage);
+        return;
+      }
+    }
     try {
       setError("");
       const body = endpoint === "signup"
@@ -298,11 +344,45 @@ export function App() {
           <h2 id="auth-heading" className="font-semibold">Account</h2>
           {user ? <p>Signed in as {user.name}</p> : (
             <div className="grid gap-2">
-              <label>Email<input className="block w-full text-slate-950" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-              <label>Password<input type="password" className="block w-full text-slate-950" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
-              <label>Name<input className="block w-full text-slate-950" value={name} onChange={(event) => setName(event.target.value)} /></label>
-              <button className="rounded bg-emerald-700 p-2" onClick={() => void authenticate("login")}>Log in</button>
-              <button className="rounded bg-sky-700 p-2" onClick={() => void authenticate("signup")}>Sign up</button>
+              <label htmlFor="auth-email">Email
+                <input
+                  id="auth-email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  maxLength={320}
+                  className="block w-full text-slate-950"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                />
+              </label>
+              <label htmlFor="auth-password">Password
+                <input
+                  id="auth-password"
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  minLength={8}
+                  maxLength={128}
+                  className="block w-full text-slate-950"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                />
+              </label>
+              <label htmlFor="auth-name">Name
+                <input
+                  id="auth-name"
+                  type="text"
+                  autoComplete="name"
+                  required
+                  maxLength={100}
+                  className="block w-full text-slate-950"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                />
+              </label>
+              <button type="button" className="rounded bg-emerald-700 p-2" onClick={() => void authenticate("login")}>Log in</button>
+              <button type="button" className="rounded bg-sky-700 p-2" onClick={() => void authenticate("signup")}>Sign up</button>
             </div>
           )}
         </section>

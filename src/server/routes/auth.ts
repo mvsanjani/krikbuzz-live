@@ -18,6 +18,27 @@ const signupSchema = z.object({
   name: z.string().trim().min(1).max(100)
 });
 
+export { signupSchema };
+
+function signupFieldErrors(error: z.ZodError): Record<string, string> {
+  const fields: Record<string, string> = {};
+  for (const issue of error.issues) {
+    const field = issue.path[0];
+    if (typeof field !== "string" || fields[field]) continue;
+    if (field === "email") {
+      fields.email =
+        issue.code === "invalid_format"
+          ? "Enter a valid email address"
+          : "Email is required";
+    } else if (field === "password") {
+      fields.password = "Password must be between 8 and 128 characters";
+    } else if (field === "name") {
+      fields.name = "Name is required";
+    }
+  }
+  return fields;
+}
+
 const loginSchema = z.object({
   email: z.string().trim().min(1).max(320).email(),
   password: z.string().min(1).max(128)
@@ -44,7 +65,8 @@ export function createAuthRouter(pool: Pool, jwtSecret: string): Router {
     const parsed = signupSchema.safeParse(request.body);
     if (!parsed.success) {
       response.status(400).json({
-        error: "Invalid signup input"
+        error: "Invalid signup input",
+        fields: signupFieldErrors(parsed.error)
       });
       return;
     }

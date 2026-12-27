@@ -532,6 +532,14 @@ Signup:
 6. Inserts the user as `fan`.
 7. Returns 201 with a JWT and public user fields.
 
+The React signup form also validates the same visible fields before sending
+the request. It labels the email, password and name inputs and returns messages
+for missing values, invalid email addresses and invalid password lengths.
+The backend keeps Zod validation and returns `400` with field-specific signup
+messages when JavaScript validation is bypassed or the submitted request is
+invalid. Signup still sends exactly `email`, `password` and `name`; no role is
+sent or accepted.
+
 Duplicate lowercase emails return 409.
 
 Login:
