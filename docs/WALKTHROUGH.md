@@ -1,5 +1,85 @@
 # Krikbuzz Live Phase 1 Walkthrough
 
+## Phases 3–7 implementation
+
+### WebSockets
+
+The Express HTTP server and WebSocket server share one public port.
+`/ws?matchId=<id>&since=<seq>` replays deliveries in ascending sequence order,
+buffers live balls during replay and flushes only new sequences when replay ends.
+
+The server sends ping frames every 30 seconds and terminates unanswered clients.
+Slow send buffers above 1 MB receive a close frame and can reconnect with `since`.
+
+The browser tracks `lastSeq`, ignores duplicates and reconnects with exponential
+backoff and jitter. A sequence gap causes a REST fetch from `lastSeq`.
+
+### Predictions
+
+Predictions use a transaction advisory lock on match writes.
+The server sets the current cycle. The next unstarted over can receive one
+prediction per fan. Exact bucket runs score ten points, adjacent buckets score
+three points and distant buckets score zero. Updates require `scored_at IS NULL`.
+
+### Chat
+
+Chat inserts every attempt before counting. Five attempts are allowed in ten
+seconds. A sixth attempt receives `429`. Abusive messages receive `422`, are
+not stored in `chat_messages` and are not broadcast. Text is rendered as text,
+never HTML.
+
+### AI
+
+All provider calls use `src/server/ai/llm.ts`.
+It has a five-second timeout, two provider attempts, a concurrency limit and
+template fallbacks.
+
+The provider is OpenAI-compatible Chat Completions via the documented
+`https://api.openai.com/v1/chat/completions` endpoint.
+`LLM_API_KEY` and `LLM_MODEL` remain optional until AI is enabled.
+No free-tier or billing guarantee is made.
+
+Commentary is generated asynchronously after the ball broadcast.
+It is cached by a deterministic SHA-256 ball hash.
+Any number or unknown player name in provider output invalidates the commentary
+and uses a template.
+
+Ask maps questions to strict JSON and server SQL computes all answer values.
+Unknown players, future/prediction questions and opinion questions receive a
+polite refusal.
+
+### Frontend
+
+The React frontend includes authentication, live score, ball feed,
+reconnection status, predictions, leaderboard, chat and the ask assistant.
+It is mobile-first and uses semantic sections and `aria-live` score updates.
+
+### Optional Redis
+
+`REDIS_URL` enables Redis pub/sub event forwarding.
+PostgreSQL remains the source of truth.
+The simulator session advisory lock remains PostgreSQL-only.
+Redis failures leave the local WebSocket hub operational.
+
+### PWA
+
+The PWA manifest and service worker provide an installable offline shell.
+API and WebSocket requests are never cached as private shell assets.
+
+Push notifications and voice input remain external/browser permission features;
+the text assistant remains fully usable without voice support.
+
+### WebSocket load test
+
+With the built server listening locally on port 3001, run:
+
+```text
+node scripts/ws-load.mjs
+```
+
+It opens 50 replay clients and reports how many WebSocket connections closed
+and the minimum observed replay delivery count.
+
 ## Phase 2 additions
 
 Phase 2 adds the demo T20 match, stored deliveries, one pure score calculation,
